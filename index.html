@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ArXivLens — Semantic Literature Search</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;0,6..72,600;1,6..72,400&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Inter', sans-serif; background-color: #FAF9F6; color: #0F172A; }
+    .font-serif-title { font-family: 'Newsreader', Georgia, serif; }
+    .font-mono-code { font-family: 'JetBrains Mono', monospace; }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+  <!-- Top Academic Accent Bar -->
+  <div class="h-1.5 bg-gradient-to-r from-blue-950 via-blue-800 to-sky-600"></div>
+
+  <div class="max-w-4xl mx-auto px-5 py-10">
+    <!-- Header -->
+    <header class="border-b border-slate-300/80 pb-6 mb-8 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div>
+        <div class="flex items-center gap-2.5">
+          <span class="bg-blue-900 text-white text-xs font-mono-code px-2 py-0.5 rounded tracking-wide">arXiv</span>
+          <h1 class="font-serif-title text-3xl sm:text-4xl font-semibold tracking-tight text-slate-900">ArXivLens</h1>
+        </div>
+        <p class="text-slate-600 mt-1.5 text-sm">
+          Dense semantic retrieval over CS &amp; AI preprints using <code class="font-mono-code text-xs bg-slate-200/80 text-slate-800 px-1.5 py-0.5 rounded">all-MiniLM-L6-v2</code> (384-d unit vectors)
+        </p>
+      </div>
+      <div class="text-xs font-mono-code text-slate-500">
+        cos(θ) = D · q
+      </div>
+    </header>
+
+    <!-- Search Bar + Quick Sample Chips -->
+    <form id="searchForm" class="mb-3">
+      <div class="flex flex-col sm:flex-row gap-2.5 shadow-sm">
+        <input
+          id="queryInput"
+          type="text"
+          placeholder="Describe a concept, method, or problem in plain English..."
+          class="flex-1 bg-white border border-slate-300 rounded-lg px-4 py-3 text-sm text-slate-900 placeholder-slate-400 focus:outline-none focus:border-blue-900 focus:ring-2 focus:ring-blue-900/15"
+          required
+        />
+        <button
+          type="submit"
+          class="bg-blue-900 hover:bg-blue-950 text-white font-medium px-6 py-3 rounded-lg text-sm transition cursor-pointer"
+        >
+          Search Papers
+        </button>
+      </div>
+    </form>
+
+    <div class="flex flex-wrap items-center gap-2 mb-8 text-xs">
+      <span class="text-slate-500">Try:</span>
+      <button type="button" onclick="quickSearch('mitigating hallucination in vision language models')" class="bg-slate-200/70 hover:bg-blue-100/70 text-slate-700 hover:text-blue-950 px-2.5 py-1 rounded-md transition">
+        VLM hallucination mitigation
+      </button>
+      <button type="button" onclick="quickSearch('reinforcement learning for robotic manipulation')" class="bg-slate-200/70 hover:bg-blue-100/70 text-slate-700 hover:text-blue-950 px-2.5 py-1 rounded-md transition">
+        RL robotic manipulation
+      </button>
+      <button type="button" onclick="quickSearch('efficient quantization and inference of transformers')" class="bg-slate-200/70 hover:bg-blue-100/70 text-slate-700 hover:text-blue-950 px-2.5 py-1 rounded-md transition">
+        Transformer quantization
+      </button>
+    </div>
+
+    <!-- Search Stats Bar -->
+    <div id="meta" class="text-xs font-mono-code text-slate-500 mb-4 pb-2 border-b border-slate-200 hidden"></div>
+
+    <!-- Results List -->
+    <div id="results" class="space-y-5"></div>
+  </div>
+
+  <script>
+    const form = document.getElementById("searchForm");
+    const input = document.getElementById("queryInput");
+    const resultsDiv = document.getElementById("results");
+    const metaDiv = document.getElementById("meta");
+
+    function quickSearch(text) {
+      input.value = text;
+      form.dispatchEvent(new Event("submit"));
+    }
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const query = input.value.trim();
+      if (!query) return;
+
+      resultsDiv.innerHTML = `<p class="text-slate-500 text-sm italic">Computing 384-dimensional dot products...</p>`;
+      const res = await fetch("/search", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ query, top_k: 5 })
+      });
+      const data = await res.json();
+
+      metaDiv.textContent = `INDEX: ${data.total_indexed} PREPRINTS • RETRIEVAL LATENCY: ${data.latency_ms} MS • TOP-${data.results.length} BY COSINE SIMILARITY`;
+      metaDiv.classList.remove("hidden");
+
+      resultsDiv.innerHTML = data.results.map((r, index) => `
+        <article class="bg-white border border-slate-200 rounded-xl p-6 shadow-xs hover:border-blue-300 transition">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-2 text-xs font-mono-code text-slate-500">
+              <span class="text-slate-400">#${index + 1}</span>
+              <span class="bg-slate-100 text-slate-700 px-2 py-0.5 rounded border border-slate-200">${r.category}</span>
+              <span>arXiv:${r.id}</span>
+            </div>
+            <span class="text-xs font-mono-code bg-blue-50 text-blue-900 border border-blue-200 px-2.5 py-0.5 rounded">
+              cos θ = ${r.similarity}
+            </span>
+          </div>
+
+          <h2 class="font-serif-title text-xl font-semibold text-slate-900 leading-snug">
+            <a href="https://arxiv.org/abs/${r.id}" target="_blank" rel="noopener noreferrer" class="hover:text-blue-900 transition">
+              ${r.title}
+            </a>
+          </h2>
+
+          <p class="text-sm text-slate-600 mt-2.5 leading-relaxed">${r.abstract}</p>
+
+          <div class="mt-4 pt-3 border-t border-slate-100 flex items-center gap-4 text-xs font-medium">
+            <a href="https://arxiv.org/abs/${r.id}" target="_blank" rel="noopener noreferrer" class="text-blue-900 hover:underline">
+              Abstract Page ↗
+            </a>
+            <a href="https://arxiv.org/pdf/${r.id}" target="_blank" rel="noopener noreferrer" class="text-slate-600 hover:text-slate-900 hover:underline">
+              Download PDF ↗
+            </a>
+          </div>
+        </article>
+      `).join("");
+    });
+  </script>
+</body>
+</html>
