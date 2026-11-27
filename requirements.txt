@@ -1,7 +1,7 @@
---extra-index-url https://download.pytorch.org/whl/cpu
-torch
-sentence-transformers>=3.3.1
 fastapi>=0.115.5
 uvicorn>=0.32.1
 numpy<2.0
 pydantic>=2.10.2
+onnxruntime>=1.19.0
+tokenizers>=0.20.0
+huggingface-hub>=0.25.0
